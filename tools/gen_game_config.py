@@ -50,6 +50,9 @@ def render_header(cfg):
     lines.append("#define RECOMP_DEVELOPER_GAME_DIR %s" % c_string(cfg["developer_game_dir_path"].as_posix()))
     lines.append("#define RECOMP_GAME_DIR %s" % c_string(Path(cfg["dir"]).resolve().as_posix()))
     lines.append("#define RECOMP_KIT_DIR %s" % c_string(Path(__file__).resolve().parents[1].as_posix()))
+    # Statically linked ___CxxFrameHandler copies (VC6 CRT), zero-terminated.
+    handlers = cfg["translate"].get("cxx_frame_handlers", ())
+    lines.append("#define RECOMP_CXX_FRAME_HANDLERS {%s0u}" % "".join(c_hex(a) + ", " for a in handlers))
     # The on-screen controls a fresh profile starts with, and how the pad maps
     # onto the keyboard/mouse or a real controller (games/stub/game.toml [controls]).
     controls = cfg["controls"]

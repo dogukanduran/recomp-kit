@@ -1,6 +1,7 @@
 // VC8's x86 FuncInfo, unwind/try maps and catchable-type records contain
 // guest addresses throughout. Native checkpoints only implement the transfer
 // back into a live translated body; no native exception unwinds guest code.
+#include "game_config.h"
 #include "msvc_eh.h"
 #include "imports.h"
 #include "memory.h"
@@ -85,6 +86,10 @@ bool frame_handler(uint32_t target, unsigned depth = 0) {
         const char *export_name = std::strchr(name, '!');
         return export_name && !std::strcmp(export_name + 1, "__CxxFrameHandler3");
     }
+    static const uint32_t statics[] = RECOMP_CXX_FRAME_HANDLERS;
+    for (uint32_t s : statics)
+        if (s && target == s)
+            return true;
     if (!target || !gm_valid(target, 6))
         return false;
     if (rd8(target) == 0xe9)
@@ -603,8 +608,11 @@ jmp_buf *recomp_msvc_frame_enter(X86 *c, uint32_t handler, uint32_t info) {
     if (rd32(reg + 4) != handler || func_info(handler) != info || !rd32(info + 12))
         fail("checkpoint does not match published frame", reg);
     for (Frame *f : state.frames)
-        if (f->cpu == c && f->registration == reg)
+        if (f->cpu == c && f->registration == reg) {
+            LOGW("msvc_eh: duplicate checkpoint at %08x: live handler %08x, new handler %08x (ret %08x)",
+                 reg, f->handler, handler, rd32(c->r[R_EBP] + 4));
             fail("duplicate live checkpoint", reg);
+        }
     Frame *f = new Frame{c, *c, reg, handler, info, recomp_callback_depth(), recomp_profile_depth(),
                          0, {}};
     state.frames.push_back(f);
