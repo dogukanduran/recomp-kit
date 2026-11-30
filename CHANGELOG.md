@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Statically linked VC6 C++ exceptions: `[translate] cxx_frame_handlers` names
+  a game's own `___CxxFrameHandler`, the runtime accepts it
+  (`RECOMP_CXX_FRAME_HANDLERS`), and `recomp_import_trampoline()` lets a game's
+  native overrides route the handler and `__CxxThrowException@8` to `msvc_eh`.
+- A caught C++ exception resumes on the ESP the prologue saved at
+  `[registration-4]`, as the CRT's `_JumpToContinuation` does. VC6 publishes
+  FS:[0] before `SUB ESP` and the register pushes, so the checkpoint's ESP was
+  wrong there and the epilogue popped the registration record.
+
 - Resource-backed modeless dialogs reuse the template parser and validate
   unhandled paint messages through dialog-manager semantics, avoiding a replay
   startup message storm. Ordinary and subclassed window procedures retain their
