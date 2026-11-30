@@ -180,6 +180,8 @@ def configure(cfg):
     BINARY = str(cfg["developer_exe_path"])
     CURATED = os.path.join(str(cfg["dir"]), cfg["translate"].get("globals", "globals.toml"))
     ANIMATION_COUNTER = cfg["translate"]["animation_counter"]
+    global CXX_FRAME_HANDLERS
+    CXX_FRAME_HANDLERS = frozenset(cfg["translate"].get("cxx_frame_handlers", ()))
     VISUAL_ANIMATION_READS = frozenset(cfg["translate"].get("volatile_reads", ()))
     global EXTRA_ENTRY_POINTS, FUNCTION_ALIGNMENT
     global RESUMABLE_STACKS
@@ -489,6 +491,9 @@ def operand_redirect_widths(pairs):
 ALL_FLAGS = frozenset(("cf", "zf", "sf", "of", "pf", "af"))
 NO_FLAGS = frozenset()
 
+
+#: Addresses of statically linked ___CxxFrameHandler copies ([translate] cxx_frame_handlers).
+CXX_FRAME_HANDLERS = frozenset()
 
 class TranslateError(Exception):
     pass
@@ -1134,7 +1139,8 @@ class Image(object):
                 return rel is not None and handler((va + 5 + rel) & 0xffffffff, depth + 1)
             if self.rd8(va) == 0xff and self.rd8(va + 1) == 0x25:
                 return getattr(self, "iat_names", {}).get(self.rd32(va + 2)) == "__CxxFrameHandler3"
-            return False
+            # A statically linked CRT (VC6) has its own ___CxxFrameHandler; game.toml names it.
+            return va in getattr(self, "cxx_frame_handlers", CXX_FRAME_HANDLERS)
         if self.rd8(stub) != 0xb8 or not handler(stub + 5):
             cache[stub] = None
             return None
