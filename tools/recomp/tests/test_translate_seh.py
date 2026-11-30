@@ -12,7 +12,7 @@ from test_translate_insns import Case, T, translate_case
 BASE = 0x0D02A000
 
 
-def msvc_fixture(publication="ebp", tries=True, continuation_outside=False, two_paths=False):
+def msvc_fixture(publication="ebp", tries=True, continuation_outside=False, two_paths=False, static_handler=None):
     stub, catch, cleanup = BASE + 0x180, BASE + 0x200, BASE + 0x240
     info, unwind, try_map, handlers, slot, throw_slot = [BASE + x for x in
                                                        (0x1000, 0x1040, 0x1060, 0x1080, 0x1100, 0x1104)]
@@ -33,7 +33,11 @@ def msvc_fixture(publication="ebp", tries=True, continuation_outside=False, two_
     catch_code = b"\xb8" + struct.pack("<I", landing) + b"\xc3"
     if two_paths:
         catch_code = b"\x85\xc0\x74\x06" + catch_code + b"\xb8" + struct.pack("<I", landing + 0x30) + b"\xc3"
-    blocks = {BASE: head, stub: b"\xb8" + struct.pack("<I", info) + b"\xff\x25" + struct.pack("<I", slot),
+    stub_code = b"\xb8" + struct.pack("<I", info) + b"\xff\x25" + struct.pack("<I", slot)
+    if static_handler is not None:
+        stub_code = b"\xb8" + struct.pack("<I", info) + b"\xe9" + struct.pack(
+            "<I", (static_handler - (stub + 10)) & 0xffffffff)
+    blocks = {BASE: head, stub: stub_code,
               catch: catch_code, cleanup: b"\xc3", landing: restore,
               info: struct.pack("<9I", 0x19930522, 2, unwind, int(tries), try_map, 0, 0, 0, 0),
               unwind: struct.pack("<4I", 0xffffffff, cleanup, 0, cleanup),
@@ -41,6 +45,8 @@ def msvc_fixture(publication="ebp", tries=True, continuation_outside=False, two_
               handlers: struct.pack("<4I", 0, 0, 0, catch)}
     if two_paths:
         blocks[landing + 0x30] = restore
+    if static_handler is not None:
+        blocks[static_handler] = b"\xc3"
     image = synthetic_image(blocks, base=BASE, size=0x1800)
     image.exec_ranges = [(BASE, BASE + 0x800, ".text")]
     image.data_ranges = [(BASE + 0x1000, BASE + 0x1800, ".rdata")]
@@ -460,3 +466,17 @@ def test_entry_check_looks_past_host_only_prologue_lines(prologue):
     body = ["    " + line for line in prologue] + ["", "L_00401000: ;", "    c->r[0] = 0u;"]
     assert T.first_guest_line(body) == "L_00401000: ;"
     assert T.first_guest_line(["    " + line for line in prologue]) is None
+
+
+
+def test_msvc_static_crt_handler_needs_configuration():
+    image, _, stub, *_ = msvc_fixture(static_handler=BASE + 0x700)
+    image.iat_names = {}
+    assert image.msvc_func_info(stub) is None
+
+
+def test_msvc_static_crt_handler_is_recognised_when_configured():
+    image, _, stub, *_ = msvc_fixture(static_handler=BASE + 0x700)
+    image.iat_names = {}
+    image.cxx_frame_handlers = frozenset({BASE + 0x700})
+    assert image.msvc_func_info(stub) is not None

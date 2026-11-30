@@ -182,6 +182,7 @@ static void publish(uint32_t reg, uint32_t next, uint32_t handler, int32_t state
     wr32(cpu.fs_base, reg);
     cpu.r[R_EBP] = reg + 12;
     cpu.r[R_ESP] = reg - 256;
+    wr32(reg - 4, reg - 288); // VC6: [ebp-10h] is stored after SUB ESP and pushes
 }
 static void reset() {
     recomp_seh_reset(&cpu);
@@ -268,7 +269,7 @@ static void run_catch(unsigned mode) {
     if (!setjmp(*env))
         raise(object, throw_info);
     CHECK(recomp_msvc_frame_land(&cpu) == continuation);
-    CHECK(cpu.r[R_ESP] == outer_reg - 256 && cpu.r[R_EBP] == outer_reg + 12);
+    CHECK(cpu.r[R_ESP] == outer_reg - 288 && cpu.r[R_EBP] == outer_reg + 12);
     CHECK(cpu.r[R_EAX] == continuation && rd32(outer_reg + 8) == 0);
     CHECK(catches == 1 && destructions == 1 && cleanups == 1 && copies == (mode == 3 ? 1u : 0u));
     CHECK(recomp_callback_depth() == 0 && recomp_msvc_test_frame_count(&cpu) == 1);
