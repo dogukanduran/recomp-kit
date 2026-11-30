@@ -237,6 +237,15 @@ static void fake_loader_tls_callback(X86 *c) {
           "TLS callback sees the initialized main thread block");
 }
 
+static void test_import_trampoline_for_generated_code() {
+    section("recomp_import_trampoline finds a shim for native overrides in generated C");
+    static const ImportShim shims[] = {{"DDRAW.dll", "DirectDrawCreate", 3, nullptr}};
+    imports_register(shims, 1);
+    check(recomp_import_trampoline("DDRAW.dll", "DirectDrawCreate") == imports_resolve("DDRAW.dll", "DirectDrawCreate"),
+          "same trampoline as imports_resolve");
+    check(recomp_import_trampoline("nosuch.dll", "Nothing") == 0, "unknown import gives 0");
+}
+
 static void test_modules_and_wide() {
     section("modules and wide strings");
     X86 c;
@@ -7153,6 +7162,7 @@ int main(int argc, char **argv) {
     test_startup_apis(loader_context());
     test_import_return_trace();
     test_modules_and_wide();
+    test_import_trampoline_for_generated_code();
     test_preferred_ui_languages();
     test_session_notification_service_unavailable();
     test_buffered_paint_unavailable();

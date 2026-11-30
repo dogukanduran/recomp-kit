@@ -640,6 +640,9 @@ void recomp_unknown_jump(X86 *c, uint32_t target);
 /* target is in [GUEST_SHIM_BASE, GUEST_SHIM_END): run import shim
  * (target - GUEST_SHIM_BASE) / GUEST_SHIM_STRIDE. */
 void recomp_shim_call(X86 *c, uint32_t target);
+/* The trampoline of a registered import shim, or 0: lets a game's native override
+ * (RECOMP_OVERRIDE_HEADER) hand a statically linked CRT routine to the kit's shim. */
+uint32_t recomp_import_trampoline(const char *dll, const char *name);
 /* target is neither a translated function nor a shim.  Logs; may abort. */
 void recomp_unknown_call(X86 *c, uint32_t target);
 /* A popped callback sentinel can bypass translated callers. The innermost

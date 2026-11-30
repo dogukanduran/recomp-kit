@@ -191,6 +191,10 @@ static void return_as_if_ret(X86 *c) {
     c->r[R_EAX] = 0;
 }
 
+uint32_t recomp_import_trampoline(const char *dll, const char *name) {
+    return imports_resolve(dll, name);
+}
+
 // An indirect call whose target landed in the trampoline range.
 void recomp_shim_call(X86 *c, uint32_t target) {
     if (imports_dispatch(c, target))
