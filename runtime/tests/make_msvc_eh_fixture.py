@@ -23,7 +23,7 @@ def generate(path):
     def put(address, raw):
         data[address - BASE:address - BASE + len(raw)] = raw
     head = bytes.fromhex("558bec6aff68") + struct.pack("<I", STUB)
-    head += bytes.fromhex("64a1000000005083ec408d45f464a300000000c745fc01000000")
+    head += bytes.fromhex("64a1000000005083ec408965f08d45f464a300000000c745fc01000000")
     head += b"\xff\x35" + struct.pack("<I", THROW_INFO) + b"\xff\x35" + struct.pack("<I", OBJECT)
     head += b"\xff\x15" + struct.pack("<I", THROW) + b"\xcc"
     tail = bytes.fromhex("8b4df464890d000000008be55db84d000000c3")

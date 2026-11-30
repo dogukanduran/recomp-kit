@@ -380,9 +380,13 @@ void build_catch(X86 *c, Exception *ex, uint32_t reg, uint32_t handler, uint32_t
     state.catches.pop_back();
     delete active;
     destroy(c, ex);
-    // Restore the establishment's ESP, not the throw/funclet's temporary stack.
-    // Only nonvolatile registers survive the call; EAX carries the funclet result.
-    c->r[R_ESP] = frame->saved.r[R_ESP];
+    // Resume on the ESP the prologue saved at [reg-4] (EBP-0x10), as the CRT's
+    // _JumpToContinuation does: VC6 publishes FS:[0] before SUB ESP and the
+    // EBX/ESI/EDI pushes, so the checkpoint's ESP sits above them.
+    const uint32_t saved_esp = rd32(target - 4);
+    if (saved_esp > target || saved_esp < rd32(c->fs_base + 8) || (saved_esp & 3))
+        fail("invalid saved ESP at registration-4", target);
+    c->r[R_ESP] = saved_esp;
     c->r[R_EBP] = frame->saved.r[R_EBP];
     c->r[R_EBX] = frame->saved.r[R_EBX];
     c->r[R_ESI] = frame->saved.r[R_ESI];
